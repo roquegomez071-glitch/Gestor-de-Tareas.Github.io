@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Tareas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-5">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl p-8">
+        <h1 class="text-4xl font-bold text-gray-800 text-center mb-8">📋 Gestor de Tareas</h1>
+
+        <!-- Mensajes -->
+        <div id="mensaje" class="hidden mb-6 p-4 rounded-lg font-medium"></div>
+
+        <!-- Formulario para agregar tareas -->
+        <div class="bg-gray-50 p-6 rounded-xl mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-6">➕ Nueva Tarea</h2>
+            <form id="formTarea" class="space-y-4">
+                <div>
+                    <label for="titulo" class="block mb-2 font-semibold text-gray-700">Título:</label>
+                    <input type="text" id="titulo" name="titulo" required
+                           class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 transition">
+                </div>
+                <div>
+                    <label for="descripcion" class="block mb-2 font-semibold text-gray-700">Descripción:</label>
+                    <textarea id="descripcion" name="descripcion" rows="3"
+                              class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 transition resize-y"></textarea>
+                </div>
+                <div>
+                    <label for="estado" class="block mb-2 font-semibold text-gray-700">Estado:</label>
+                    <select id="estado" name="estado"
+                            class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 transition">
+                        <option value="pendiente">Pendiente</option>
+                        <option value="en_progreso">En Progreso</option>
+                        <option value="completada">Completada</option>
+                    </select>
+                </div>
+                <button type="submit"
+                        class="bg-indigo-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-indigo-700 transition">
+                    Agregar Tarea
+                </button>
+            </form>
+        </div>
+
+        <!-- Lista de tareas -->
+        <h2 class="text-2xl font-semibold text-gray-800 mb-6">📝 Mis Tareas</h2>
+        <div id="listaTareas" class="space-y-4">
+            <!-- Las tareas se cargarán aquí -->
+        </div>
+
+        <!-- Estado vacío -->
+        <div id="estadoVacio" class="hidden text-center py-12 text-gray-400">
+            <p class="text-lg mb-2">🔭 No hay tareas registradas</p>
+            <p>¡Agrega tu primera tarea usando el formulario de arriba!</p>
+        </div>
+    </div>
+
+    <script>
+        let tareas = [];
+        let nextId = 1;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            cargarTareas();
+            renderizarTareas();
+        });
+
+        function guardarTareas() {
+            const datos = {
+                tareas: tareas,
+                nextId: nextId
+            };
+            localStorage.setItem('gestorTareas', JSON.stringify(datos));
+        }
+
+        function cargarTareas() {
+            const datos = localStorage.getItem('gestorTareas');
+            if (datos) {
+                const parsed = JSON.parse(datos);
+                tareas = parsed.tareas || [];
+                nextId = parsed.nextId || 1;
+            }
+        }
+
+        function mostrarMensaje(texto, tipo) {
+            const mensaje = document.getElementById('mensaje');
+            mensaje.textContent = texto;
+            mensaje.className = `mb-6 p-4 rounded-lg font-medium ${tipo === 'success' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-red-100 text-red-800 border border-red-200'}`;
+            mensaje.classList.remove('hidden');
+            setTimeout(() => {
+                mensaje.classList.add('hidden');
+            }, 3000);
+        }
+
+        document.getElementById('formTarea').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const titulo = document.getElementById('titulo').value.trim();
+            const descripcion = document.getElementById('descripcion').value.trim();
+            const estado = document.getElementById('estado').value;
+
+            if (!titulo) {
+                mostrarMensaje('⚠️ El título es obligatorio', 'error');
+                return;
+            }
+
+            const nuevaTarea = {
+                id: nextId++,
+                titulo: titulo,
+                descripcion: descripcion,
+                estado: estado,
+                fecha_creacion: new Date().toISOString()
+            };
+
+            tareas.unshift(nuevaTarea);
+            guardarTareas();
+            renderizarTareas();
+            
+            document.getElementById('formTarea').reset();
+            mostrarMensaje('✅ Tarea agregada exitosamente', 'success');
+        });
+
+        function cambiarEstado(id, nuevoEstado) {
+            const tarea = tareas.find(t => t.id === id);
+            if (tarea) {
+                tarea.estado = nuevoEstado;
+                guardarTareas();
+                renderizarTareas();
+                mostrarMensaje('✅ Estado actualizado correctamente', 'success');
+            }
+        }
+
+        function eliminarTarea(id) {
+            if (confirm('¿Estás seguro de eliminar esta tarea?')) {
+                tareas = tareas.filter(t => t.id !== id);
+                guardarTareas();
+                renderizarTareas();
+                mostrarMensaje('✅ Tarea eliminada', 'success');
+            }
+        }
+
+        function renderizarTareas() {
+            const listaTareas = document.getElementById('listaTareas');
+            const estadoVacio = document.getElementById('estadoVacio');
+
+            if (tareas.length === 0) {
+                listaTareas.innerHTML = '';
+                estadoVacio.classList.remove('hidden');
+                return;
+            }
+
+            estadoVacio.classList.add('hidden');
+
+            listaTareas.innerHTML = tareas.map(tarea => {
+                const estadoClasses = {
+                    'pendiente': 'bg-yellow-100 text-yellow-800',
+                    'en_progreso': 'bg-blue-100 text-blue-800',
+                    'completada': 'bg-green-100 text-green-800'
+                };
+
+                const estadoTexto = {
+                    'pendiente': 'Pendiente',
+                    'en_progreso': 'En Progreso',
+                    'completada': 'Completada'
+                };
+
+                const fecha = new Date(tarea.fecha_creacion);
+                const fechaFormateada = fecha.toLocaleString('es-ES', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                return `
+                    <div class="bg-white border-2 border-gray-200 rounded-xl p-6 hover:shadow-lg hover:-translate-y-1 transition">
+                        <div class="flex justify-between items-start mb-3 gap-4">
+                            <div class="text-xl font-bold text-gray-800 flex-1 break-words">${escapeHtml(tarea.titulo)}</div>
+                            <span class="px-4 py-1 rounded-full text-xs font-semibold uppercase whitespace-nowrap ${estadoClasses[tarea.estado]}">
+                                ${estadoTexto[tarea.estado]}
+                            </span>
+                        </div>
+                        
+                        ${tarea.descripcion ? `<div class="text-gray-600 mb-3 leading-relaxed">${escapeHtml(tarea.descripcion).replace(/\n/g, '<br>')}</div>` : ''}
+                        
+                        <div class="text-xs text-gray-400 mb-4">
+                            Creada: ${fechaFormateada}
+                        </div>
+                        
+                        <div class="flex flex-wrap gap-2">
+                            ${tarea.estado !== 'pendiente' ? `
+                                <button onclick="cambiarEstado(${tarea.id}, 'pendiente')"
+                                        class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+                                    ⏸️ Pendiente
+                                </button>
+                            ` : ''}
+                            
+                            ${tarea.estado !== 'en_progreso' ? `
+                                <button onclick="cambiarEstado(${tarea.id}, 'en_progreso')"
+                                        class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+                                    ⚙️ En Progreso
+                                </button>
+                            ` : ''}
+                            
+                            ${tarea.estado !== 'completada' ? `
+                                <button onclick="cambiarEstado(${tarea.id}, 'completada')"
+                                        class="bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+                                    ✅ Completada
+                                </button>
+                            ` : ''}
+                            
+                            <button onclick="eliminarTarea(${tarea.id})"
+                                    class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition">
+                                🗑️ Eliminar
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
